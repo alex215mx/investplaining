@@ -9,6 +9,7 @@ dashboard displays for you to act on yourself, or not, in Robinhood.
 """
 
 import json
+import time
 from collections import defaultdict
 
 import anthropic
@@ -104,7 +105,9 @@ def gather_context(news_days: int = 7) -> dict:
 
     headlines = {}
     if config.FINNHUB_API_KEY:
-        for symbol in symbols:
+        crypto = {p["symbol"] for p in picks if p.get("asset_type") == "crypto"}
+        for symbol in sorted(symbols - crypto):
+            time.sleep(1.1)  # stay under Finnhub's free-tier rate limit
             articles = news.fetch_company_news(symbol, days=news_days)
             if articles:
                 headlines[symbol] = articles

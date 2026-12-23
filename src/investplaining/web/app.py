@@ -283,7 +283,7 @@ async def advisor_page(request: Request):
 
 
 @app.post("/advisor/generate")
-async def advisor_generate(request: Request):
+def advisor_generate(request: Request):
     global _last_advisor_error
     if (redirect := _require_auth(request)) is not None:
         return redirect
