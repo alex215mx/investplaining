@@ -1,13 +1,17 @@
 # investplaining
 
-Pulls together three sources of investment signal for personal analysis:
+Pulls together investment signal for personal analysis:
 
 1. **Robinhood** — current portfolio positions, via the unofficial
    [`robin_stocks`](https://github.com/jmfernandes/robin_stocks) API.
-2. **The Assembly** (assemblyprivate.com) — a paid stock-picks membership
-   site, via its login API.
-3. **A private Discord group** — manually copied/pasted messages (see
-   "Why no Discord bot" below).
+2. **The Assembly** (assemblyprivate.com, branded "The Vault") — a paid
+   research membership site. Its weekly recaps' "Team moves" section is
+   itself sourced from a private Discord server (confirmed to be the same
+   group this project originally set out to read) and already structures
+   each trade: ticker, action, date, price, trader alias, and a link back
+   to the original Discord message.
+3. **Manual Discord paste** — fallback for anything Assembly's own
+   pipeline doesn't pick up (see "Why no Discord bot" below).
 
 All data lands in a local SQLite database (`data/investplaining.db`), and
 `analyze.py` cross-references your holdings against the collected picks.
@@ -24,30 +28,37 @@ cp .env.example .env
 
 ```bash
 python -m investplaining.robinhood      # pull current positions
-python -m investplaining.discord_ingest # ingest data/discord_export.txt
+python -m investplaining.assembly       # sync weekly recaps -> picks
+python -m investplaining.discord_ingest # ingest data/discord_export.txt (fallback)
 python -m investplaining.analyze        # cross-reference report
 ```
 
-## Status / known gaps
+## Status
 
-- **Robinhood**: should work as-is if `ROBINHOOD_TOTP_SECRET` is set
-  (the base32 secret behind your authenticator app's QR code, not a
-  6-digit code). Untested against a real account yet.
-- **The Assembly**: login (`POST /api/auth`) is mapped, but the actual
-  research/picks endpoint isn't yet — the site is a Supabase-backed SPA and
-  the data call only fires after a real login. Run
-  `python scripts/discover_assembly_api.py` once with real credentials in
-  `.env`; it logs in with a headless browser, records every `/api/*` and
-  `*.supabase.co` network call made while the research page loads, and
-  dumps them to `data/assembly_discovery.json`. From that we fill in
-  `assembly.fetch_research()` for real.
-- **Discord**: no automated login — see below.
+Both pipelines are confirmed working end-to-end against real accounts:
+
+- **Robinhood**: logs in, handles the in-app device-approval 2FA flow (or
+  TOTP, if `ROBINHOOD_TOTP_SECRET` is set), pulls current positions.
+- **The Assembly**: logs in via its custom `/api/auth` endpoint, then
+  calls its TanStack Start "server functions" directly (`assembly.py`,
+  `seroval.py`). `sync_recaps()` walks every published weekly recap and
+  flattens each analyst's trades/ideas into deduped pick rows. The
+  server-function hashes in `assembly.py` are content-addressed by the
+  site's build — if a sync starts failing, re-run
+  `scripts/discover_assembly_api.py` (needs real credentials in `.env`;
+  it logs in with a headless browser and records the calls the research
+  pages make) and update the hashes.
+- **Discord manual paste**: unchanged, still available as a fallback —
+  see below.
 
 ## Why no Discord bot/self-automation
 
 Automating your own personal Discord account (reading channels by logging
 in as "you" via a script) violates Discord's Terms of Service and risks
-the account getting limited or banned. Two ToS-compliant options instead:
+the account getting limited or banned. Since Assembly's own recap data
+already carries structured trades sourced from that same Discord, this
+is largely moot for the main signal — but for anything outside what
+Assembly surfaces, two ToS-compliant options:
 
 - **Add a real bot** to the server with read permission, if you or an
   admin there can do that — then this project can pull messages through
