@@ -1,0 +1,4 @@
+robin_stocks>=3.4.0
+pyotp>=2.9.0
+httpx>=0.27.0
+python-dotenv>=1.0.0
