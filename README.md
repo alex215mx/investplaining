@@ -119,6 +119,14 @@ Needs `ANTHROPIC_API_KEY` (console.anthropic.com → API Keys). Optional:
 (finnhub.io free tier) for the news context — the advisor still runs
 without it, just with one less input.
 
+## Chat prompt and memory
+
+On the Advisor page, **Copy for chat** builds one prompt from your holdings,
+picks, news and saved memory, to paste into claude.ai instead of paying for
+an API call. **Memory** is an investor profile plus notes (paste back the
+MEMORY NOTE a chat ends with). It is stored in the database and included in
+both the chat prompt and API recommendations.
+
 ## Credential handling
 
 The Robinhood session token and device ID are saved beside the database

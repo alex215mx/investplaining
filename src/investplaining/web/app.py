@@ -277,6 +277,8 @@ async def advisor_page(request: Request):
         {
             "recommendation": recommendation,
             "portfolio": advisor.portfolio_snapshot(),
+            "profile": db.investor_profile(),
+            "notes": db.memory_notes(),
             "has_anthropic_creds": bool(config.ANTHROPIC_API_KEY),
             "error": _last_advisor_error,
         },
@@ -294,4 +296,42 @@ def advisor_generate(request: Request):
             _last_advisor_error = None
         except Exception as e:
             _last_advisor_error = str(e)
+    return RedirectResponse("/advisor", status_code=303)
+
+
+@app.get("/advisor/prompt")
+def advisor_prompt(request: Request):
+    if (redirect := _require_auth(request)) is not None:
+        return redirect
+    prompt, error = "", None
+    with _sync_lock:  # also keeps two builds from tripping the news rate limit
+        try:
+            prompt = advisor.build_chat_prompt()
+        except Exception as e:
+            error = str(e)
+    return templates.TemplateResponse(request, "prompt.html", {"prompt": prompt, "error": error})
+
+
+@app.post("/advisor/profile")
+def save_profile(request: Request, content: str = Form("")):
+    if (redirect := _require_auth(request)) is not None:
+        return redirect
+    db.add_memory("profile", content.strip())
+    return RedirectResponse("/advisor", status_code=303)
+
+
+@app.post("/advisor/notes")
+def save_note(request: Request, content: str = Form("")):
+    if (redirect := _require_auth(request)) is not None:
+        return redirect
+    if content.strip():
+        db.add_memory("note", content.strip())
+    return RedirectResponse("/advisor", status_code=303)
+
+
+@app.post("/advisor/notes/{note_id}/delete")
+def remove_note(request: Request, note_id: int):
+    if (redirect := _require_auth(request)) is not None:
+        return redirect
+    db.delete_note(note_id)
     return RedirectResponse("/advisor", status_code=303)

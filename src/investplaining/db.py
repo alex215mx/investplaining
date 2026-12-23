@@ -50,6 +50,13 @@ CREATE TABLE IF NOT EXISTS recommendations (
     model TEXT NOT NULL                 -- which model produced this, for the record
 );
 
+CREATE TABLE IF NOT EXISTS memory (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL,
+    kind TEXT NOT NULL,                 -- 'profile' (newest wins) | 'note'
+    content TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_positions_symbol ON positions(symbol);
 CREATE INDEX IF NOT EXISTS idx_picks_symbol ON picks(symbol);
 CREATE INDEX IF NOT EXISTS idx_picks_source ON picks(source);
@@ -159,3 +166,28 @@ def latest_recommendation() -> sqlite3.Row | None:
     with connect() as conn:
         cur = conn.execute("SELECT * FROM recommendations ORDER BY id DESC LIMIT 1")
         return cur.fetchone()
+
+
+def add_memory(kind: str, content: str):
+    with connect() as conn:
+        conn.execute(
+            "INSERT INTO memory (created_at, kind, content) VALUES (?, ?, ?)",
+            (now_iso(), kind, content),
+        )
+
+
+def investor_profile() -> str:
+    with connect() as conn:
+        row = conn.execute("SELECT content FROM memory WHERE kind = 'profile' ORDER BY id DESC LIMIT 1").fetchone()
+    return row["content"] if row else ""
+
+
+def memory_notes(limit: int = 20) -> list[sqlite3.Row]:
+    """Newest first."""
+    with connect() as conn:
+        return conn.execute("SELECT * FROM memory WHERE kind = 'note' ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+
+
+def delete_note(note_id: int):
+    with connect() as conn:
+        conn.execute("DELETE FROM memory WHERE id = ? AND kind = 'note'", (note_id,))

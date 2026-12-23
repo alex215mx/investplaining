@@ -83,3 +83,9 @@ button:hover { opacity: 0.85; }
 .pnl-neg { color: var(--critical); }
 
 .caveat { font-size: 13px; color: var(--ink-secondary); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; margin-bottom: 20px; }
+
+main a { color: var(--ink); }
+label { display: block; font-size: 13px; color: var(--ink-secondary); }
+textarea { display: block; width: 100%; margin: 8px 0; padding: 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--page); color: var(--ink); font: 13px/1.5 system-ui, sans-serif; resize: vertical; }
+.note { display: flex; justify-content: space-between; align-items: center; gap: 16px; border-top: 1px solid var(--gridline); margin-top: 12px; }
+.note p { font-size: 13px; white-space: pre-wrap; }

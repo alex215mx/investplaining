@@ -11,17 +11,41 @@
 </p>
 
 <div class="card">
+  <form method="get" action="/advisor/prompt">
+    <button type="submit">Copy for chat</button>
+  </form>
+  <p class="empty">Builds one prompt from your holdings, memory, picks and news to paste into claude.ai. No API charge. Takes up to a minute.</p>
   {% if has_anthropic_creds %}
   <form method="post" action="/advisor/generate">
-    <button type="submit">Generate recommendation</button>
+    <button type="submit">Generate with the API</button>
   </form>
-  <p class="caveat">This calls the Claude API and can take a minute or two. Keep this tab open until it redirects back.</p>
-  {% else %}
-  <p class="empty">No ANTHROPIC_API_KEY configured on this deployment.</p>
+  <p class="empty">Billed to your API key. Takes a minute or two.</p>
   {% endif %}
   {% if error %}
   <p class="pnl-neg">Last attempt failed: {{ error }}</p>
   {% endif %}
+</div>
+
+<h2>Memory</h2>
+<div class="card">
+  <form method="post" action="/advisor/profile">
+    <label for="profile">Investor profile</label>
+    <textarea id="profile" name="content" rows="6" placeholder="Goals:&#10;Time horizon:&#10;Risk tolerance (largest drop I can accept):&#10;Cash available to invest:&#10;Largest share for one stock:&#10;Tax situation:&#10;Never sell:">{{ profile }}</textarea>
+    <button type="submit">Save profile</button>
+  </form>
+</div>
+<div class="card">
+  <form method="post" action="/advisor/notes">
+    <label for="note">Add a note (paste the MEMORY NOTE from a chat)</label>
+    <textarea id="note" name="content" rows="4" required></textarea>
+    <button type="submit">Save note</button>
+  </form>
+  {% for n in notes %}
+  <form method="post" action="/advisor/notes/{{ n.id }}/delete" class="note">
+    <p><span class="empty">{{ n.created_at[:10] }}</span><br>{{ n.content }}</p>
+    <button type="submit">Delete</button>
+  </form>
+  {% endfor %}
 </div>
 
 <h2>Your holdings</h2>

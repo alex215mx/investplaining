@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Chat prompt — investplaining{% endblock %}
+{% block content %}
+<h1>Prompt for chat</h1>
+{% if error %}
+<p class="pnl-neg">{{ error }}</p>
+{% else %}
+<div class="card">
+  <p>Copy this, then paste it into a new chat at <a href="https://claude.ai/new" target="_blank" rel="noopener">claude.ai</a>. It contains your holdings, so paste it only where you want them.</p>
+  <button type="button" id="copy">Copy to clipboard</button>
+  <span class="empty" id="status">{{ "{:,}".format(prompt|length) }} characters</span>
+  <textarea id="prompt" rows="24" readonly>{{ prompt }}</textarea>
+</div>
+<script>
+  document.getElementById("copy").addEventListener("click", async () => {
+    const box = document.getElementById("prompt"), status = document.getElementById("status");
+    try {
+      await navigator.clipboard.writeText(box.value);
+      status.textContent = "Copied";
+    } catch (e) {
+      box.select();
+      status.textContent = "Selected: press Cmd+C or Ctrl+C";
+    }
+  });
+</script>
+{% endif %}
+<p><a href="/advisor">Back to the advisor</a></p>
+{% endblock %}
