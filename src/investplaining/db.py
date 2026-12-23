@@ -19,16 +19,27 @@ CREATE TABLE IF NOT EXISTS picks (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     source TEXT NOT NULL,              -- 'assembly' | 'discord'
     symbol TEXT NOT NULL,
-    call_type TEXT,                    -- e.g. 'undervalued', 'overbought', 'buy', 'sell'
-    note TEXT,
-    raw_text TEXT,
+    call_type TEXT,                    -- 'buy' | 'sell' | 'trim' | 'idea' | 'undervalued' | 'overbought' ...
+    note TEXT,                         -- reason / rationale text
+    raw_text TEXT,                     -- original idea/quote text, if any
     pick_date TEXT,                    -- date the call was made, if known
+    analyst TEXT,                      -- trader alias, for assembly 'Team moves' data
+    price REAL,                        -- stated price at time of call, if known
+    asset_type TEXT,                   -- 'stock' | 'option' | ...
+    jump_url TEXT,                     -- link back to the original Discord message, if any
     pulled_at TEXT NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS idx_positions_symbol ON positions(symbol);
 CREATE INDEX IF NOT EXISTS idx_picks_symbol ON picks(symbol);
 CREATE INDEX IF NOT EXISTS idx_picks_source ON picks(source);
+
+-- De-dupe guard: a given (source, symbol, call_type, pick_date, jump_url)
+-- combo should only be stored once, even if a sync is re-run. jump_url is
+-- often NULL for manually-pasted Discord picks, where SQLite treats each
+-- NULL as distinct -- fine, since those are user-curated anyway.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_picks_dedupe
+    ON picks(source, symbol, call_type, pick_date, jump_url);
 """
 
 
@@ -63,11 +74,14 @@ def insert_positions(rows: list[dict]):
 
 
 def insert_picks(rows: list[dict]):
+    defaults = {"analyst": None, "price": None, "asset_type": None, "jump_url": None, "note": None, "raw_text": None, "pick_date": None, "call_type": None}
+    filled = [{**defaults, **row} for row in rows]
     with connect() as conn:
         conn.executemany(
-            """INSERT INTO picks (source, symbol, call_type, note, raw_text, pick_date, pulled_at)
-               VALUES (:source, :symbol, :call_type, :note, :raw_text, :pick_date, :pulled_at)""",
-            rows,
+            """INSERT OR IGNORE INTO picks
+               (source, symbol, call_type, note, raw_text, pick_date, analyst, price, asset_type, jump_url, pulled_at)
+               VALUES (:source, :symbol, :call_type, :note, :raw_text, :pick_date, :analyst, :price, :asset_type, :jump_url, :pulled_at)""",
+            filled,
         )
 
 
@@ -86,5 +100,5 @@ def latest_positions() -> list[sqlite3.Row]:
 
 def all_picks() -> list[sqlite3.Row]:
     with connect() as conn:
-        cur = conn.execute("SELECT * FROM picks ORDER BY pulled_at DESC")
+        cur = conn.execute("SELECT * FROM picks ORDER BY pick_date DESC, pulled_at DESC")
         return cur.fetchall()

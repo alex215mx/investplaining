@@ -3,7 +3,6 @@ __pycache__/
 .venv/
 venv/
 .env
-data/*.db
-data/*.sqlite3
+data/
 *.pickle
 .robinhood_session
