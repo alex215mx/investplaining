@@ -115,7 +115,7 @@ modifies or queues a real order — same boundary as the backtest. You
 review the output and act on it yourself in Robinhood, or don't.
 
 Needs `ANTHROPIC_API_KEY` (console.anthropic.com → API Keys). Optional:
-`ADVISOR_MODEL` (defaults to `claude-sonnet-4-5`) and `FINNHUB_API_KEY`
+`ADVISOR_MODEL` (defaults to `claude-sonnet-5-6`) and `FINNHUB_API_KEY`
 (finnhub.io free tier) for the news context — the advisor still runs
 without it, just with one less input.
 

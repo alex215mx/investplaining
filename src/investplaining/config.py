@@ -18,6 +18,6 @@ ASSEMBLY_BASE_URL = "https://assemblyprivate.com"
 DB_PATH = ROOT / os.environ.get("DB_PATH", "data/investplaining.db")
 
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
-ADVISOR_MODEL = os.environ.get("ADVISOR_MODEL", "claude-sonnet-4-5")
+ADVISOR_MODEL = os.environ.get("ADVISOR_MODEL", "claude-sonnet-5-6")
 
 FINNHUB_API_KEY = os.environ.get("FINNHUB_API_KEY", "")
