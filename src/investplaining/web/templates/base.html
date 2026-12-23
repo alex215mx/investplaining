@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}investplaining{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <nav>
+    <span class="brand">investplaining</span>
+    <a href="/" class="{{ 'active' if request.url.path == '/' }}">Overview</a>
+    <a href="/holdings" class="{{ 'active' if request.url.path == '/holdings' }}">Holdings</a>
+    <a href="/picks" class="{{ 'active' if request.url.path == '/picks' }}">Picks</a>
+    <a href="/crossref" class="{{ 'active' if request.url.path == '/crossref' }}">Cross-reference</a>
+    <a href="/backtest" class="{{ 'active' if request.url.path == '/backtest' }}">Backtest</a>
+    <span class="spacer"></span>
+    <a href="/logout">Log out</a>
+  </nav>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

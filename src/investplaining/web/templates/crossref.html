@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Cross-reference — investplaining{% endblock %}
+{% block content %}
+<h1>Cross-reference</h1>
+
+<h2>Holdings with outside signal</h2>
+<table>
+  <thead><tr><th>Symbol</th><th class="num">Value</th><th class="num"># calls</th><th>Sources</th></tr></thead>
+  <tbody>
+    {% for r in overlap %}
+    <tr><td>{{ r.symbol }}</td><td class="num">${{ "{:,.2f}".format(r.value) }}</td><td class="num">{{ r.calls }}</td><td>{{ r.sources | join(", ") }}</td></tr>
+    {% else %}
+    <tr><td colspan="4" class="empty">No overlap yet.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<h2>Picks you don't hold</h2>
+<table>
+  <thead><tr><th>Symbol</th><th class="num"># calls</th><th>Sources</th></tr></thead>
+  <tbody>
+    {% for r in not_held %}
+    <tr><td>{{ r.symbol }}</td><td class="num">{{ r.calls }}</td><td>{{ r.sources | join(", ") }}</td></tr>
+    {% else %}
+    <tr><td colspan="3" class="empty">Nothing here.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<h2>Holdings with no outside signal</h2>
+<table>
+  <thead><tr><th>Symbol</th><th class="num">Value</th></tr></thead>
+  <tbody>
+    {% for r in no_signal %}
+    <tr><td>{{ r.symbol }}</td><td class="num">${{ "{:,.2f}".format(r.value) }}</td></tr>
+    {% else %}
+    <tr><td colspan="2" class="empty">Nothing here.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

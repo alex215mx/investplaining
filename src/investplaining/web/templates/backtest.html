@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Backtest — investplaining{% endblock %}
+{% block content %}
+<h1>Paper-trading backtest</h1>
+
+<p class="caveat">
+  Only a few weeks of recap history exist so far — treat every number below as
+  directional, not a verdict. No real orders are ever placed; this only replays
+  historical picks against historical prices. See README.md for the full list
+  of modeling limitations (pre-existing positions we can't pair an entry to,
+  no options modeling, execution priced at when you'd actually have seen the
+  call rather than the trade's own date).
+</p>
+
+<div class="stat-row">
+  <div class="stat-tile">
+    <div class="value">{{ win_count }}/{{ trade_count }}</div>
+    <div class="label">Win rate</div>
+  </div>
+  <div class="stat-tile">
+    <div class="value {{ 'pnl-pos' if total_pnl >= 0 else 'pnl-neg' }}">${{ "{:+,.2f}".format(total_pnl) }}</div>
+    <div class="label">Total P&L ($1,000/trade)</div>
+  </div>
+  <div class="stat-tile">
+    <div class="value">{{ skipped_count }}</div>
+    <div class="label">Calls skipped (no price / no open position)</div>
+  </div>
+</div>
+
+<h2>P&L by analyst</h2>
+<div class="card">
+  {% if chart %}{{ chart | safe }}{% else %}<p class="empty">No closed trades yet.</p>{% endif %}
+</div>
+
+<h2>Closed trades</h2>
+<table>
+  <thead><tr><th>Symbol</th><th>Dir</th><th>Entry</th><th>Exit</th><th class="num">Return</th><th>Analyst</th></tr></thead>
+  <tbody>
+    {% for t in trades %}
+    <tr>
+      <td>{{ t.symbol }}</td>
+      <td>{{ "long" if t.direction == 1 else "short" }}</td>
+      <td>{{ t.entry_date }} @ ${{ "%.2f"|format(t.entry_price) }}</td>
+      <td>{{ t.exit_date }} @ ${{ "%.2f"|format(t.exit_price) }}</td>
+      <td class="num {{ 'pnl-pos' if t.pnl_pct >= 0 else 'pnl-neg' }}">{{ "{:+.2f}%".format(t.pnl_pct * 100) }}</td>
+      <td>{{ t.analyst or "—" }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="6" class="empty">No closed trades yet.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<h2>Still open (marked to latest price)</h2>
+<table>
+  <thead><tr><th>Symbol</th><th>Entered</th><th class="num">Now</th><th class="num">Unrealized</th><th>Analyst</th></tr></thead>
+  <tbody>
+    {% for r in open_positions %}
+    <tr>
+      <td>{{ r.symbol }}</td>
+      <td>{{ r.entry_date }} @ ${{ "%.2f"|format(r.entry_price) }}</td>
+      <td class="num">${{ "%.2f"|format(r.as_of_price) }} ({{ r.as_of_date }})</td>
+      <td class="num {{ 'pnl-pos' if r.pnl_pct >= 0 else 'pnl-neg' }}">{{ "{:+.2f}%".format(r.pnl_pct * 100) }}</td>
+      <td>{{ r.analyst or "—" }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="5" class="empty">Nothing open.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

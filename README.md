@@ -103,3 +103,60 @@ except the three services' own login endpoints. Scraping a paid site you
 have a legitimate account with is a personal risk/ToS tradeoff — not a
 technical restriction — worth keeping in mind, especially if this ever
 moves off your own machine onto a hosted scheduler.
+
+## Web dashboard (`investplaining.web.app`)
+
+A single-user dashboard over everything above: holdings, a filterable
+picks table, cross-reference, and the backtest — with charts, built with
+FastAPI + server-rendered Jinja2 templates (no JS framework). Run it
+locally with:
+
+```bash
+DASHBOARD_PASSWORD=choose-something uvicorn investplaining.web.app:app --reload
+```
+
+then open http://localhost:8000. Leaving `DASHBOARD_PASSWORD` unset
+disables the login gate entirely — fine for local-only use, never do
+that on a public deployment.
+
+### Deploying to Railway
+
+This holds real brokerage data and a paid subscription's content, so
+**access control matters more than usual** here. The design:
+
+- **Assembly syncs automatically** (`APScheduler`, every 24h + once on
+  boot) — its login is plain email/password, safe to automate.
+- **Robinhood stays manual-trigger only**, via a button on the Overview
+  page — its 2FA is an in-app device-approval tap (no TOTP option on
+  this account), so it needs you there, phone in hand, when it runs.
+  There's no way to script around a human tap; don't try to.
+- A single shared password (`DASHBOARD_PASSWORD`) gates the whole app
+  via a signed session cookie. This is a personal tool, not a multi-user
+  app — that's the entire access model. **Do not deploy without setting
+  it** (and a real `SESSION_SECRET`), or anyone with the URL sees your
+  real holdings.
+
+Steps (in Railway's own web UI — I can't drive that part, it needs your
+Railway login):
+
+1. **New Project → Deploy from GitHub repo**, pick this repo/branch.
+   Railway's Nixpacks builder auto-detects Python from `pyproject.toml`
+   + `requirements.txt` and runs the `Procfile`'s `web:` command.
+2. **Add a volume**, mount path `/data`. SQLite needs a persistent disk —
+   without this, every redeploy wipes your synced data.
+3. **Service → Variables**, set:
+   - `DB_PATH=/data/investplaining.db`
+   - `DASHBOARD_PASSWORD=<pick something strong>`
+   - `SESSION_SECRET=<random string, e.g. `openssl rand -hex 32`>`
+   - `ROBINHOOD_USERNAME`, `ROBINHOOD_PASSWORD` (manual-trigger sync only)
+   - `ASSEMBLY_EMAIL`, `ASSEMBLY_PASSWORD` (used by the scheduled sync)
+4. Deploy. First boot primes an Assembly sync automatically; visit the
+   Overview page and tap "Sync Robinhood now" once, approving the login
+   on your phone, to populate holdings.
+
+**Real tradeoff, not just a formality:** putting live Robinhood and
+Assembly passwords on Railway means a third-party host holds credentials
+to your brokerage and a paid account, 24/7. That's a materially different
+risk profile than everything staying on your own machine/this session,
+which was the default until you asked for this. Worth remembering if
+Railway (or anyone with access to that project) is ever compromised.

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Overview — investplaining{% endblock %}
+{% block content %}
+<h1>Overview</h1>
+
+<div class="stat-row">
+  <div class="stat-tile">
+    <div class="value">${{ "{:,.0f}".format(total_value) }}</div>
+    <div class="label">Portfolio value ({{ num_positions }} positions)</div>
+  </div>
+  <div class="stat-tile">
+    <div class="value">{{ num_picks }}</div>
+    <div class="label">Picks collected</div>
+  </div>
+</div>
+
+<h2>Sync</h2>
+<div class="card">
+  <p>Assembly: {{ sync_status.assembly or "not synced yet this run" }}</p>
+  <form method="post" action="/sync/assembly" style="display:inline">
+    <button type="submit">Sync Assembly now</button>
+  </form>
+
+  <p style="margin-top:16px">Robinhood: {{ sync_status.robinhood or "not synced yet this run" }}</p>
+  {% if has_robinhood_creds %}
+  <form method="post" action="/sync/robinhood" style="display:inline">
+    <button type="submit">Sync Robinhood now</button>
+  </form>
+  <p class="caveat">This will wait for you to approve the login in your Robinhood app. Keep this tab open until it redirects back.</p>
+  {% else %}
+  <p class="empty">No Robinhood credentials configured on this deployment.</p>
+  {% endif %}
+</div>
+{% endblock %}
