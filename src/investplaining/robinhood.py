@@ -37,7 +37,7 @@ def login():
     original_request_post = rh_auth.request_post
     rh_auth.request_post = _diagnostic_request_post
     try:
-        result = rh.login(
+        rh.login(
             username=config.ROBINHOOD_USERNAME,
             password=config.ROBINHOOD_PASSWORD,
             mfa_code=mfa_code,
@@ -46,7 +46,17 @@ def login():
     finally:
         rh_auth.request_post = original_request_post
 
-    if not result or "access_token" not in result:
+    # Don't trust rh.login()'s return value: its own success path only
+    # returns data inside "if store_session:" (which we deliberately keep
+    # off, to dodge a separate bug where it unconditionally pickles
+    # data['token_type'] even on failure). That makes it return None on
+    # a fully successful login too. set_login_state(True) + the session's
+    # Authorization header, on the other hand, are set correctly on
+    # success regardless of store_session, so check that instead.
+    # (Note: robin_stocks.robinhood.globals.LOGGED_IN is a stale copy from
+    # import time -- helper.py's own module-level LOGGED_IN is the one
+    # set_login_state() and @login_required actually read/write.)
+    if not rh_helper.LOGGED_IN:
         raise RuntimeError(
             "Robinhood login failed -- see '[robinhood login diagnostic]' log lines above for the real reason."
         )
