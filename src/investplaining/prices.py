@@ -13,15 +13,24 @@ from . import db
 from .robinhood import login, logout
 
 
-def fetch_and_cache(symbols: list[str], span: str = "year", crypto_symbols: set[str] | None = None) -> dict[str, int]:
+def fetch_and_cache(
+    symbols: list[str],
+    span: str = "year",
+    crypto_symbols: set[str] | None = None,
+    manage_session: bool = True,
+) -> dict[str, int]:
     """Fetch daily closes for each symbol and upsert into the prices table.
     Returns {symbol: rows_fetched} so callers can see what was skipped.
     `crypto_symbols` routes those tickers through Robinhood's crypto
-    historicals endpoint instead of the equities one."""
+    historicals endpoint instead of the equities one. Pass
+    manage_session=False when the caller already holds a Robinhood login
+    (e.g. right after syncing positions) -- each login() triggers its own
+    2FA device-approval prompt, so stacking them means stacking prompts."""
     symbols = sorted(set(symbols))
     crypto_symbols = crypto_symbols or set()
     counts = {}
-    login()
+    if manage_session:
+        login()
     try:
         for symbol in symbols:
             try:
@@ -47,7 +56,8 @@ def fetch_and_cache(symbols: list[str], span: str = "year", crypto_symbols: set[
                 db.insert_prices(rows)
             counts[symbol] = len(rows)
     finally:
-        logout()
+        if manage_session:
+            logout()
     return counts
 
 
@@ -74,13 +84,13 @@ def get_price_on_or_before(symbol: str, date: str) -> tuple[str, float] | None:
     return best
 
 
-def sync_all_pick_symbols(span: str = "year") -> dict[str, int]:
+def sync_all_pick_symbols(span: str = "year", manage_session: bool = True) -> dict[str, int]:
     """Fetch price history for every symbol that appears in a tradeable
     (non-options, non-idea) pick, routing crypto tickers correctly."""
     picks = db.all_picks()
     stock_symbols = {p["symbol"] for p in picks if p["asset_type"] not in ("option", "crypto") and not (p["call_type"] or "").startswith("options")}
     crypto_symbols = {p["symbol"] for p in picks if p["asset_type"] == "crypto"}
-    return fetch_and_cache(stock_symbols | crypto_symbols, span=span, crypto_symbols=crypto_symbols)
+    return fetch_and_cache(stock_symbols | crypto_symbols, span=span, crypto_symbols=crypto_symbols, manage_session=manage_session)
 
 
 if __name__ == "__main__":

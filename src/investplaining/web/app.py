@@ -38,20 +38,34 @@ _last_sync_status = {"assembly": None, "robinhood": None}
 
 
 def _run_assembly_sync():
+    # Deliberately does NOT touch prices/Robinhood: this runs unattended
+    # (on boot and every 24h), and Robinhood's 2FA needs a human there to
+    # tap approve. Price history is synced as part of the manual Robinhood
+    # trigger below instead.
     with _sync_lock:
         try:
             count = assembly.sync_recaps()
-            prices.sync_all_pick_symbols()
             _last_sync_status["assembly"] = f"OK: {count} picks ingested"
         except Exception as e:
             _last_sync_status["assembly"] = f"FAILED: {e}"
 
 
 def _run_robinhood_sync():
+    # One login for both positions and price history -- each login() call
+    # triggers its own 2FA device-approval prompt, so this avoids making
+    # you tap approve twice for a single button click.
     with _sync_lock:
         try:
-            rows = robinhood.sync_positions()
-            _last_sync_status["robinhood"] = f"OK: {len(rows)} positions"
+            robinhood.login()
+            try:
+                rows = robinhood.fetch_positions()
+                if rows:
+                    db.insert_positions(rows)
+                price_counts = prices.sync_all_pick_symbols(manage_session=False)
+            finally:
+                robinhood.logout()
+            synced = sum(1 for n in price_counts.values() if n > 0)
+            _last_sync_status["robinhood"] = f"OK: {len(rows)} positions, prices for {synced}/{len(price_counts)} symbols"
         except Exception as e:
             _last_sync_status["robinhood"] = f"FAILED: {e}"
 

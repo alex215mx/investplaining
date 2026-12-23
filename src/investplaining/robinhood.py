@@ -7,8 +7,26 @@ prompt on the terminal for a manually-entered code.
 
 import pyotp
 import robin_stocks.robinhood as rh
+import robin_stocks.robinhood.authentication as rh_auth
+import robin_stocks.robinhood.helper as rh_helper
 
 from . import config, db
+
+
+def _diagnostic_request_post(url, payload=None, *args, **kwargs):
+    """Wrap robin_stocks' request_post for the login call only, to log what
+    Robinhood actually returned -- robin_stocks' own login() swallows the
+    real response behind a generic 'token_type' KeyError on any rejection.
+    """
+    data = rh_helper.request_post(url, payload, *args, **kwargs)
+    if url == rh_auth.login_url():
+        safe_keys = sorted((data or {}).keys())
+        print(f"[robinhood login diagnostic] response keys: {safe_keys}")
+        if data and "detail" in data:
+            print(f"[robinhood login diagnostic] detail: {data['detail']}")
+        if data and "verification_workflow" in data:
+            print(f"[robinhood login diagnostic] verification_workflow: {data['verification_workflow']}")
+    return data
 
 
 def login():
@@ -16,12 +34,22 @@ def login():
     if config.ROBINHOOD_TOTP_SECRET:
         mfa_code = pyotp.TOTP(config.ROBINHOOD_TOTP_SECRET).now()
 
-    rh.login(
-        username=config.ROBINHOOD_USERNAME,
-        password=config.ROBINHOOD_PASSWORD,
-        mfa_code=mfa_code,
-        store_session=True,
-    )
+    original_request_post = rh_auth.request_post
+    rh_auth.request_post = _diagnostic_request_post
+    try:
+        result = rh.login(
+            username=config.ROBINHOOD_USERNAME,
+            password=config.ROBINHOOD_PASSWORD,
+            mfa_code=mfa_code,
+            store_session=False,
+        )
+    finally:
+        rh_auth.request_post = original_request_post
+
+    if not result or "access_token" not in result:
+        raise RuntimeError(
+            "Robinhood login failed -- see '[robinhood login diagnostic]' log lines above for the real reason."
+        )
 
 
 def logout():
