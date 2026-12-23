@@ -121,6 +121,11 @@ without it, just with one less input.
 
 ## Credential handling
 
+The Robinhood session token and device ID are saved beside the database
+(`robinhood.pickle`, `robinhood_device_token`) so you aren't asked to
+approve every sync. Anyone who can read that volume can use the session;
+delete both files to forget it.
+
 Everything lives in a local, gitignored `.env`. Nothing is sent anywhere
 except the three services' own login endpoints. Scraping a paid site you
 have a legitimate account with is a personal risk/ToS tradeoff — not a
