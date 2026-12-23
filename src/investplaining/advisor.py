@@ -141,6 +141,11 @@ def generate_recommendation() -> dict:
     if not config.ANTHROPIC_API_KEY:
         raise RuntimeError("ANTHROPIC_API_KEY is not set.")
 
+    if not db.latest_positions():
+        raise RuntimeError(
+            "No holdings in the database. Run 'Sync Robinhood now' on the Overview page first."
+        )
+
     context = gather_context()
     client = anthropic.Anthropic(api_key=config.ANTHROPIC_API_KEY)
     # Streamed so a long answer can't hit the SDK's non-streaming timeout.
