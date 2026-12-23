@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Advisor — investplaining{% endblock %}
+{% block content %}
+<h1>Portfolio advisor</h1>
+
+<p class="caveat">
+  This is Claude's suggestion based on your holdings, recent Assembly/Discord
+  picks, their backtest track record, insider/institutional context and recent
+  news — not financial advice, and nothing here places a trade. Review
+  everything yourself before acting on it in Robinhood.
+</p>
+
+<div class="card">
+  {% if has_anthropic_creds %}
+  <form method="post" action="/advisor/generate">
+    <button type="submit">Generate recommendation</button>
+  </form>
+  <p class="caveat">This calls the Claude API and can take 10–30 seconds. Keep this tab open until it redirects back.</p>
+  {% else %}
+  <p class="empty">No ANTHROPIC_API_KEY configured on this deployment.</p>
+  {% endif %}
+  {% if error %}
+  <p class="pnl-neg">Last attempt failed: {{ error }}</p>
+  {% endif %}
+</div>
+
+{% if recommendation %}
+<h2>Latest recommendation</h2>
+<p class="empty">Generated {{ recommendation.created_at }} · {{ recommendation.model }}</p>
+
+<div class="card">
+  <p style="white-space: pre-wrap">{{ recommendation.narrative }}</p>
+</div>
+
+<h2>Suggested trades</h2>
+<table>
+  <thead><tr><th>Symbol</th><th>Action</th><th>Size</th><th>Confidence</th><th>Reasoning</th></tr></thead>
+  <tbody>
+    {% for t in recommendation.trades %}
+    <tr>
+      <td>{{ t.symbol }}</td>
+      <td>{{ t.action }}</td>
+      <td>{{ t.size }}</td>
+      <td>{{ t.confidence }}</td>
+      <td>{{ t.reasoning }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="5" class="empty">No trades suggested.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="empty">No recommendation generated yet.</p>
+{% endif %}
+{% endblock %}

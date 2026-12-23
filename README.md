@@ -33,6 +33,8 @@ python -m investplaining.discord_ingest # ingest data/discord_export.txt (fallba
 python -m investplaining.analyze        # cross-reference report
 python -m investplaining.prices         # cache historical prices for every pick symbol
 python -m investplaining.backtest       # paper-trade "follow every call" backtest
+python -m investplaining.advisor        # ask Claude for structured rebalancing suggestions
+python -m investplaining.news AAPL TSLA # recent headlines for a symbol (Finnhub)
 ```
 
 ## Status
@@ -96,6 +98,27 @@ Assembly surfaces, two ToS-compliant options:
   with `[YYYY-MM-DD]`. `discord_ingest.py` extracts `$TICKER` mentions as
   picks.
 
+## Portfolio advisor (`investplaining.advisor`)
+
+A Claude-powered agent, triggered on demand from the dashboard, that
+reads your holdings, recent Assembly/Discord picks, their backtest track
+record (so a poor-performing analyst's call carries less weight), Smart
+Money context pulled live from Assembly (insider-buying filings and
+which curated institutional investors hold a symbol — ignoring
+index-fund "holders" like State Street/Vanguard, which own almost
+everything and aren't meaningful signal), and recent news headlines
+(Finnhub, optional). It returns a short narrative plus a structured list
+of suggested trades (symbol/action/size/confidence/reasoning).
+
+**This only ever produces a suggestion.** Nothing in this codebase places,
+modifies or queues a real order — same boundary as the backtest. You
+review the output and act on it yourself in Robinhood, or don't.
+
+Needs `ANTHROPIC_API_KEY` (console.anthropic.com → API Keys). Optional:
+`ADVISOR_MODEL` (defaults to `claude-sonnet-4-5`) and `FINNHUB_API_KEY`
+(finnhub.io free tier) for the news context — the advisor still runs
+without it, just with one less input.
+
 ## Credential handling
 
 Everything lives in a local, gitignored `.env`. Nothing is sent anywhere
@@ -140,8 +163,10 @@ Steps (in Railway's own web UI — I can't drive that part, it needs your
 Railway login):
 
 1. **New Project → Deploy from GitHub repo**, pick this repo/branch.
-   Railway's Nixpacks builder auto-detects Python from `pyproject.toml`
-   + `requirements.txt` and runs the `Procfile`'s `web:` command.
+   Railway's Railpack builder auto-detects Python from `pyproject.toml`
+   + `requirements.txt`; `railpack.json` pins the explicit start command
+   (Railpack's own FastAPI auto-detection only looks for a root-level
+   `main.py`, which doesn't match this project's `src/` layout).
 2. **Add a volume**, mount path `/data`. SQLite needs a persistent disk —
    without this, every redeploy wipes your synced data.
 3. **Service → Variables**, set:
@@ -150,6 +175,9 @@ Railway login):
    - `SESSION_SECRET=<random string, e.g. `openssl rand -hex 32`>`
    - `ROBINHOOD_USERNAME`, `ROBINHOOD_PASSWORD` (manual-trigger sync only)
    - `ASSEMBLY_EMAIL`, `ASSEMBLY_PASSWORD` (used by the scheduled sync)
+   - `ANTHROPIC_API_KEY` (for the portfolio advisor; optional, that page
+     just stays disabled without it)
+   - `FINNHUB_API_KEY` (optional — adds news context to the advisor)
 4. Deploy. First boot primes an Assembly sync automatically; visit the
    Overview page and tap "Sync Robinhood now" once, approving the login
    on your phone, to populate holdings.

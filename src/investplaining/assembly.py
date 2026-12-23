@@ -38,6 +38,9 @@ SERVER_FN = {
     "MODULE_PREFS": "19718eb6225df91d07a00f3dd911b486d48f4879d098f96ca62d2f45d591dc6b",
     "HOME_FEED": "e9d57cd2e37ae40b59c866d2ff22aacaceb9f92db1d9f7603f5d10520f7bc697",
     "NOTIFICATIONS": "49efccfad663630f3e3151d89c24057246a4ca1c33fa49caf7c0a08efb0fd8fb",
+    # Smart Money modules -- used by the advisor for per-symbol context.
+    "INSIDER_BUYING": "ab1ddb6ef545d3dd953fcb28ed0aa785e46807e2c606a1d95b93bd28457d65fb",
+    "SUPERINVESTORS": "15ecebaf56229d8e1324a65eaf743c6dd38f9d48d850f6a37cde3e73862c9659",
 }
 
 
@@ -139,6 +142,44 @@ def recap_to_picks(recap: dict) -> list[dict]:
             )
 
     return [r for r in rows if r["symbol"]]
+
+
+def fetch_insider_buying(client: httpx.Client) -> list[dict]:
+    """Market-wide SEC insider-transaction filings (thousands of rows,
+    all symbols). Callers should filter to the symbols they care about."""
+    return call_server_fn(client, "INSIDER_BUYING")["rows"]
+
+
+def fetch_superinvestors(client: httpx.Client) -> list[dict]:
+    """Curated list of well-known institutional investors (13F filers)
+    with their top-5 holdings by weight -- useful as a rough "who else
+    owns this" signal, not full position lists."""
+    payload = {"data": {"page": 1, "query": "", "sort": "default", "aumPreset": False}}
+    return call_server_fn(client, "SUPERINVESTORS", payload)["investors"]
+
+
+def insider_buying_for_symbols(client: httpx.Client, symbols: set[str], days: int = 90) -> dict[str, list[dict]]:
+    """Recent insider purchase filings for just the given symbols."""
+    from datetime import date, timedelta
+
+    cutoff = (date.today() - timedelta(days=days)).isoformat()
+    by_symbol: dict[str, list[dict]] = {s: [] for s in symbols}
+    for row in fetch_insider_buying(client):
+        symbol = row.get("symbol")
+        if symbol in by_symbol and (row.get("transactionDate") or "") >= cutoff:
+            by_symbol[symbol].append(row)
+    return {s: rows for s, rows in by_symbol.items() if rows}
+
+
+def superinvestor_holders_of(client: httpx.Client, symbols: set[str]) -> dict[str, list[str]]:
+    """Which curated superinvestors hold each symbol in their top-5."""
+    holders: dict[str, list[str]] = {}
+    for investor in fetch_superinvestors(client):
+        for top in investor.get("summary", {}).get("top", []):
+            symbol = top.get("symbol")
+            if symbol in symbols:
+                holders.setdefault(symbol, []).append(investor.get("name"))
+    return holders
 
 
 def sync_recaps(weeks_back: int | None = None) -> int:

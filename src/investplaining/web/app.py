@@ -12,6 +12,7 @@ an in-app device-approval tap, which needs you there when it runs; see
 README.md for why that can't be scripted unattended.
 """
 
+import json
 import os
 import threading
 from collections import defaultdict
@@ -25,7 +26,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
-from .. import assembly, backtest, config, db, prices, robinhood
+from .. import advisor, assembly, backtest, config, db, prices, robinhood
 from . import charts
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -35,6 +36,7 @@ SESSION_SECRET = os.environ.get("SESSION_SECRET", "dev-only-insecure-secret-chan
 # Guards against concurrent syncs stepping on each other / the UI racing itself.
 _sync_lock = threading.Lock()
 _last_sync_status = {"assembly": None, "robinhood": None}
+_last_advisor_error = None
 
 
 def _run_assembly_sync():
@@ -254,3 +256,41 @@ async def trigger_robinhood_sync(request: Request):
     # "approve" on your phone while this request is in flight.
     _run_robinhood_sync()
     return RedirectResponse("/?synced=robinhood", status_code=303)
+
+
+@app.get("/advisor")
+async def advisor_page(request: Request):
+    if (redirect := _require_auth(request)) is not None:
+        return redirect
+    row = db.latest_recommendation()
+    recommendation = None
+    if row:
+        recommendation = {
+            "created_at": row["created_at"],
+            "narrative": row["narrative"],
+            "trades": json.loads(row["trades_json"]),
+            "model": row["model"],
+        }
+    return templates.TemplateResponse(
+        request,
+        "advisor.html",
+        {
+            "recommendation": recommendation,
+            "has_anthropic_creds": bool(config.ANTHROPIC_API_KEY),
+            "error": _last_advisor_error,
+        },
+    )
+
+
+@app.post("/advisor/generate")
+async def advisor_generate(request: Request):
+    global _last_advisor_error
+    if (redirect := _require_auth(request)) is not None:
+        return redirect
+    with _sync_lock:
+        try:
+            advisor.generate_recommendation()
+            _last_advisor_error = None
+        except Exception as e:
+            _last_advisor_error = str(e)
+    return RedirectResponse("/advisor", status_code=303)

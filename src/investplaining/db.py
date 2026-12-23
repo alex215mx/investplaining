@@ -42,6 +42,14 @@ CREATE TABLE IF NOT EXISTS prices (
     PRIMARY KEY (symbol, date)
 );
 
+CREATE TABLE IF NOT EXISTS recommendations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL,
+    narrative TEXT NOT NULL,            -- overall reasoning, plain text
+    trades_json TEXT NOT NULL,          -- [{symbol, action, size, confidence, reasoning}, ...]
+    model TEXT NOT NULL                 -- which model produced this, for the record
+);
+
 CREATE INDEX IF NOT EXISTS idx_positions_symbol ON positions(symbol);
 CREATE INDEX IF NOT EXISTS idx_picks_symbol ON picks(symbol);
 CREATE INDEX IF NOT EXISTS idx_picks_source ON picks(source);
@@ -138,3 +146,18 @@ def all_picks() -> list[sqlite3.Row]:
     with connect() as conn:
         cur = conn.execute("SELECT * FROM picks ORDER BY pick_date DESC, pulled_at DESC")
         return cur.fetchall()
+
+
+def insert_recommendation(narrative: str, trades_json: str, model: str) -> int:
+    with connect() as conn:
+        cur = conn.execute(
+            "INSERT INTO recommendations (created_at, narrative, trades_json, model) VALUES (?, ?, ?, ?)",
+            (now_iso(), narrative, trades_json, model),
+        )
+        return cur.lastrowid
+
+
+def latest_recommendation() -> sqlite3.Row | None:
+    with connect() as conn:
+        cur = conn.execute("SELECT * FROM recommendations ORDER BY id DESC LIMIT 1")
+        return cur.fetchone()
