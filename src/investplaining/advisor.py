@@ -53,6 +53,14 @@ Insider buying is a stronger signal than insider selling (which is often routine
 Don't recommend anything purely because this data exists -- holding/doing nothing is a \
 valid recommendation when nothing warrants a change.
 
+Start from the portfolio. Give every current holding its own row in "trades", even if the \
+verdict is hold. Judge each against its cost basis, unrealized gain or loss and portfolio \
+weight: whether to rebalance, take a gain, cut a loss or keep it, and in the reasoning state \
+the gain or loss that selling would realize. Do not hold a loser just to get back to \
+break-even. Purchase dates are not provided, so do not assume short- or long-term tax \
+treatment; flag where it, or the wash-sale rule, would change the answer. New ideas come \
+after the holdings.
+
 This is a suggestion for the user to review, never an instruction that gets executed \
 automatically. You are not placing any trades.
 
@@ -83,12 +91,35 @@ def _backtest_context() -> dict:
     return {"analyst_track_record": analyst_stats, "open_backtest_positions": open_positions}
 
 
+def portfolio_snapshot() -> dict:
+    """Current holdings with cost basis, unrealized gain/loss and weight."""
+    rows = [dict(r) for r in db.latest_positions()]
+    total_value = sum(r["market_value"] or 0 for r in rows)
+    for r in rows:
+        r.pop("id", None)
+        # avg_cost can be 0 (e.g. transferred shares): basis is then unknown.
+        basis = r["quantity"] * r["avg_cost"] if r["avg_cost"] else None
+        gain = r["market_value"] - basis if basis else None
+        r["cost_basis"] = round(basis, 2) if basis else None
+        r["unrealized_gain"] = round(gain, 2) if basis else None
+        r["unrealized_gain_pct"] = round(gain / basis * 100, 1) if basis else None
+        r["portfolio_weight_pct"] = round(r["market_value"] / total_value * 100, 1) if total_value else None
+    known = [r for r in rows if r["cost_basis"]]
+    return {
+        "holdings": rows,
+        "total_market_value": round(total_value, 2),
+        "total_cost_basis": round(sum(r["cost_basis"] for r in known), 2),
+        "total_unrealized_gain": round(sum(r["unrealized_gain"] for r in known), 2),
+    }
+
+
 def gather_context(news_days: int = 7) -> dict:
     """Pull together everything the advisor needs to reason about: current
     holdings, active picks, backtest track record, Smart Money context, and
     recent news -- all for the set of symbols that actually matter (held or
     recently picked)."""
-    holdings = [dict(r) for r in db.latest_positions()]
+    portfolio = portfolio_snapshot()
+    holdings = portfolio["holdings"]
     picks = [dict(r) for r in db.all_picks()]
     recent_picks = [p for p in picks if p.get("call_type") != "idea"][:60]
 
@@ -113,7 +144,7 @@ def gather_context(news_days: int = 7) -> dict:
                 headlines[symbol] = articles
 
     return {
-        "holdings": holdings,
+        "portfolio": portfolio,
         "recent_picks": recent_picks,
         "backtest": _backtest_context(),
         "smart_money": smart_money,
@@ -124,7 +155,7 @@ def gather_context(news_days: int = 7) -> dict:
 def build_user_message(context: dict) -> str:
     return (
         "Here is the current data. Use it to produce your JSON recommendation.\n\n"
-        f"CURRENT HOLDINGS:\n{json.dumps(context['holdings'], indent=2, default=str)}\n\n"
+        f"CURRENT PORTFOLIO:\n{json.dumps(context['portfolio'], indent=2, default=str)}\n\n"
         f"RECENT PICKS FROM THE ASSEMBLY/DISCORD (most recent first):\n"
         f"{json.dumps(context['recent_picks'], indent=2, default=str)}\n\n"
         f"BACKTEST TRACK RECORD (how these calls have performed historically):\n"

@@ -24,6 +24,29 @@
   {% endif %}
 </div>
 
+<h2>Your holdings</h2>
+<table>
+  <thead><tr><th>Symbol</th><th class="num">Shares</th><th class="num">Cost basis</th><th class="num">Value</th><th class="num">Gain/loss</th><th class="num">Weight</th></tr></thead>
+  <tbody>
+    {% for h in portfolio.holdings %}
+    <tr>
+      <td>{{ h.symbol }}</td>
+      <td class="num">{{ "%g"|format(h.quantity) }}</td>
+      <td class="num">{{ "${:,.2f}".format(h.cost_basis) if h.cost_basis else "unknown" }}</td>
+      <td class="num">${{ "{:,.2f}".format(h.market_value) }}</td>
+      {% if h.cost_basis %}
+      <td class="num {{ 'pnl-pos' if h.unrealized_gain >= 0 else 'pnl-neg' }}">{{ "{:+,.2f}".format(h.unrealized_gain) }} ({{ "{:+.1f}".format(h.unrealized_gain_pct) }}%)</td>
+      {% else %}
+      <td class="num">unknown</td>
+      {% endif %}
+      <td class="num">{{ h.portfolio_weight_pct }}%</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="6" class="empty">No holdings yet. Run "Sync Robinhood now" on the Overview page.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
 {% if recommendation %}
 <h2>Latest recommendation</h2>
 <p class="empty">Generated {{ recommendation.created_at }} · {{ recommendation.model }}</p>

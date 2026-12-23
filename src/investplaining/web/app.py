@@ -276,6 +276,7 @@ async def advisor_page(request: Request):
         "advisor.html",
         {
             "recommendation": recommendation,
+            "portfolio": advisor.portfolio_snapshot(),
             "has_anthropic_creds": bool(config.ANTHROPIC_API_KEY),
             "error": _last_advisor_error,
         },

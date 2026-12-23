@@ -132,12 +132,10 @@ def price_history(symbol: str) -> list[sqlite3.Row]:
 def latest_positions() -> list[sqlite3.Row]:
     with connect() as conn:
         cur = conn.execute(
-            """SELECT p.* FROM positions p
-               INNER JOIN (
-                   SELECT symbol, MAX(pulled_at) AS max_pulled
-                   FROM positions GROUP BY symbol
-               ) latest ON p.symbol = latest.symbol AND p.pulled_at = latest.max_pulled
-               ORDER BY p.market_value DESC"""
+            # Only the newest sync: otherwise sold stocks would linger.
+            """SELECT * FROM positions
+               WHERE pulled_at = (SELECT MAX(pulled_at) FROM positions)
+               ORDER BY market_value DESC"""
         )
         return cur.fetchall()
 
