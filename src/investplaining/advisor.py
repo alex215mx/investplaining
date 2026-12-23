@@ -53,8 +53,8 @@ Insider buying is a stronger signal than insider selling (which is often routine
 Don't recommend anything purely because this data exists -- holding/doing nothing is a \
 valid recommendation when nothing warrants a change.
 
-Start from the portfolio. Give every current holding its own row in "trades", even if the \
-verdict is hold. Judge each against its cost basis, unrealized gain or loss and portfolio \
+Start from the portfolio. Give every current holding its own verdict, even if it is \
+hold. Judge each against its cost basis, unrealized gain or loss and portfolio \
 weight: whether to rebalance, take a gain, cut a loss or keep it, and in the reasoning state \
 the gain or loss that selling would realize. Do not hold a loser just to get back to \
 break-even. Purchase dates are not provided, so do not assume short- or long-term tax \
