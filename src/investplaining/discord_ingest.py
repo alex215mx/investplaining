@@ -64,6 +64,7 @@ def parse_file(path: Path) -> list[dict]:
                     "note": None,
                     "raw_text": line,
                     "pick_date": pick_date,
+                    "known_at": pulled_at,  # you're pasting it now, so "known" = ingest time
                     "pulled_at": pulled_at,
                 }
             )

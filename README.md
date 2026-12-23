@@ -31,6 +31,8 @@ python -m investplaining.robinhood      # pull current positions
 python -m investplaining.assembly       # sync weekly recaps -> picks
 python -m investplaining.discord_ingest # ingest data/discord_export.txt (fallback)
 python -m investplaining.analyze        # cross-reference report
+python -m investplaining.prices         # cache historical prices for every pick symbol
+python -m investplaining.backtest       # paper-trade "follow every call" backtest
 ```
 
 ## Status
@@ -50,6 +52,32 @@ Both pipelines are confirmed working end-to-end against real accounts:
   pages make) and update the hashes.
 - **Discord manual paste**: unchanged, still available as a fallback —
   see below.
+- **Prices + backtest**: `prices.py` pulls daily closes (equities via
+  Robinhood's own historicals, crypto via its crypto historicals) for
+  every symbol referenced in a pick, no extra API/host needed since it
+  reuses the Robinhood login. `backtest.py` replays "follow every
+  buy/add/sell/trim/short call" as a paper trade per source/analyst —
+  **no real orders are ever placed**, it only reads historical prices.
+  Confirmed running against real data (91 picks, 24+ symbols).
+
+### Backtest limitations (read before trusting any number it prints)
+
+- **Barely any history yet.** The Assembly only has ~3 published weekly
+  recaps so far. Every number out of `backtest.py` right now is
+  directional at best, not a verdict — there just isn't enough data for
+  statistical significance. This'll improve automatically as more weekly
+  recaps publish.
+- **Lookahead bias is handled, but only one way.** Trades execute at the
+  first price on/after the recap's *publish* time, not the trade's own
+  date — realistic for how you'd actually receive this signal weekly.
+- **"Sell"/"trim" calls referencing a position opened before our tracking
+  started get skipped** (no entry price to pair them with) — currently
+  21 of them. This understates how often these analysts correctly exit
+  positions, since we can only score entries+exits we've both observed.
+- **Options rows aren't simulated** (different payoff structure; would
+  need a real options-pricing model, not a flat per-trade P&L).
+- A couple of tickers have no Robinhood price history (`CSU.TO`, a
+  Toronto-listed stock; `FZROX`, a Fidelity mutual fund) and are skipped.
 
 ## Why no Discord bot/self-automation
 

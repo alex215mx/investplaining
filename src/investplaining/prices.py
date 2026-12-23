@@ -1,0 +1,97 @@
+"""Historical daily closing prices, cached in the local db.
+
+Pulled via robin_stocks (same Robinhood login as robinhood.py), so no new
+network host or API key is needed. Robinhood's historicals cover US-listed
+equities/ETFs; a symbol it doesn't recognize (e.g. BTC, ETH, an options
+leg, or a foreign-listed ticker like CSU.TO) is skipped and reported, not
+silently zero-filled.
+"""
+
+import robin_stocks.robinhood as rh
+
+from . import db
+from .robinhood import login, logout
+
+
+def fetch_and_cache(symbols: list[str], span: str = "year", crypto_symbols: set[str] | None = None) -> dict[str, int]:
+    """Fetch daily closes for each symbol and upsert into the prices table.
+    Returns {symbol: rows_fetched} so callers can see what was skipped.
+    `crypto_symbols` routes those tickers through Robinhood's crypto
+    historicals endpoint instead of the equities one."""
+    symbols = sorted(set(symbols))
+    crypto_symbols = crypto_symbols or set()
+    counts = {}
+    login()
+    try:
+        for symbol in symbols:
+            try:
+                if symbol in crypto_symbols:
+                    historicals = rh.get_crypto_historicals(symbol, interval="day", span=span, bounds="24_7")
+                else:
+                    historicals = rh.get_stock_historicals([symbol], interval="day", span=span)
+            except Exception as e:
+                print(f"  {symbol}: fetch failed ({e})")
+                counts[symbol] = 0
+                continue
+
+            rows = [
+                {
+                    "symbol": symbol,
+                    "date": h["begins_at"][:10],
+                    "close": float(h["close_price"]),
+                }
+                for h in (historicals or [])
+                if h and h.get("close_price") is not None
+            ]
+            if rows:
+                db.insert_prices(rows)
+            counts[symbol] = len(rows)
+    finally:
+        logout()
+    return counts
+
+
+def get_price_on_or_after(symbol: str, date: str) -> tuple[str, float] | None:
+    """First cached close on or after `date` (YYYY-MM-DD) -- i.e. the
+    first trading day you could actually have executed at. None if no
+    cached price covers that date."""
+    history = db.price_history(symbol)
+    for row in history:
+        if row["date"] >= date:
+            return row["date"], row["close"]
+    return None
+
+
+def get_price_on_or_before(symbol: str, date: str) -> tuple[str, float] | None:
+    """Last cached close on or before `date` -- used for mark-to-market."""
+    history = db.price_history(symbol)
+    best = None
+    for row in history:
+        if row["date"] <= date:
+            best = (row["date"], row["close"])
+        else:
+            break
+    return best
+
+
+def sync_all_pick_symbols(span: str = "year") -> dict[str, int]:
+    """Fetch price history for every symbol that appears in a tradeable
+    (non-options, non-idea) pick, routing crypto tickers correctly."""
+    picks = db.all_picks()
+    stock_symbols = {p["symbol"] for p in picks if p["asset_type"] not in ("option", "crypto") and not (p["call_type"] or "").startswith("options")}
+    crypto_symbols = {p["symbol"] for p in picks if p["asset_type"] == "crypto"}
+    return fetch_and_cache(stock_symbols | crypto_symbols, span=span, crypto_symbols=crypto_symbols)
+
+
+if __name__ == "__main__":
+    import sys
+
+    db.init_db()
+    symbols = sys.argv[1:]
+    if symbols:
+        counts = fetch_and_cache(symbols)
+    else:
+        print("No symbols given -- syncing every symbol referenced in picks...")
+        counts = sync_all_pick_symbols()
+    for symbol, n in counts.items():
+        print(f"{symbol:>8}  {n} daily closes cached")

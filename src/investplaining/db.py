@@ -27,7 +27,19 @@ CREATE TABLE IF NOT EXISTS picks (
     price REAL,                        -- stated price at time of call, if known
     asset_type TEXT,                   -- 'stock' | 'option' | ...
     jump_url TEXT,                     -- link back to the original Discord message, if any
+    known_at TEXT,                     -- when a subscriber could actually have seen this call
+                                        -- (recap published_at for assembly; ~pulled_at for manual
+                                        -- discord paste). Distinct from pick_date/trade date to
+                                        -- avoid lookahead bias in backtests: weekly recaps report
+                                        -- trades days after they happened.
     pulled_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS prices (
+    symbol TEXT NOT NULL,
+    date TEXT NOT NULL,                -- YYYY-MM-DD, trading day
+    close REAL NOT NULL,
+    PRIMARY KEY (symbol, date)
 );
 
 CREATE INDEX IF NOT EXISTS idx_positions_symbol ON positions(symbol);
@@ -74,15 +86,39 @@ def insert_positions(rows: list[dict]):
 
 
 def insert_picks(rows: list[dict]):
-    defaults = {"analyst": None, "price": None, "asset_type": None, "jump_url": None, "note": None, "raw_text": None, "pick_date": None, "call_type": None}
+    defaults = {
+        "analyst": None,
+        "price": None,
+        "asset_type": None,
+        "jump_url": None,
+        "note": None,
+        "raw_text": None,
+        "pick_date": None,
+        "call_type": None,
+        "known_at": None,
+    }
     filled = [{**defaults, **row} for row in rows]
     with connect() as conn:
         conn.executemany(
             """INSERT OR IGNORE INTO picks
-               (source, symbol, call_type, note, raw_text, pick_date, analyst, price, asset_type, jump_url, pulled_at)
-               VALUES (:source, :symbol, :call_type, :note, :raw_text, :pick_date, :analyst, :price, :asset_type, :jump_url, :pulled_at)""",
+               (source, symbol, call_type, note, raw_text, pick_date, analyst, price, asset_type, jump_url, known_at, pulled_at)
+               VALUES (:source, :symbol, :call_type, :note, :raw_text, :pick_date, :analyst, :price, :asset_type, :jump_url, :known_at, :pulled_at)""",
             filled,
         )
+
+
+def insert_prices(rows: list[dict]):
+    with connect() as conn:
+        conn.executemany(
+            "INSERT OR REPLACE INTO prices (symbol, date, close) VALUES (:symbol, :date, :close)",
+            rows,
+        )
+
+
+def price_history(symbol: str) -> list[sqlite3.Row]:
+    with connect() as conn:
+        cur = conn.execute("SELECT date, close FROM prices WHERE symbol = ? ORDER BY date", (symbol,))
+        return cur.fetchall()
 
 
 def latest_positions() -> list[sqlite3.Row]:

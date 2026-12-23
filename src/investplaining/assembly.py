@@ -97,6 +97,7 @@ def fetch_recap_detail(client: httpx.Client, week_start: str) -> dict:
 def recap_to_picks(recap: dict) -> list[dict]:
     """Flatten a recap's content.analysts[] into pick rows for the db."""
     pulled_at = db.now_iso()
+    known_at = recap.get("published_at")  # when the recap went live -- see known_at in db.py
     rows = []
     for analyst in recap.get("content", {}).get("analysts", []):
         name = analyst.get("name")
@@ -114,6 +115,7 @@ def recap_to_picks(recap: dict) -> list[dict]:
                     "price": trade.get("price") if trade.get("price") is not False else None,
                     "asset_type": trade.get("asset_type"),
                     "jump_url": trade.get("jump_url"),
+                    "known_at": known_at,
                     "pulled_at": pulled_at,
                 }
             )
@@ -131,6 +133,7 @@ def recap_to_picks(recap: dict) -> list[dict]:
                     "price": None,
                     "asset_type": None,
                     "jump_url": idea.get("jump_url"),
+                    "known_at": known_at,
                     "pulled_at": pulled_at,
                 }
             )
