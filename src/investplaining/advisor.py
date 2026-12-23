@@ -15,6 +15,28 @@ import anthropic
 
 from . import assembly, backtest, config, db, news
 
+_TRADE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "symbol": {"type": "string"},
+        "action": {"type": "string", "enum": ["buy", "add", "trim", "sell", "hold"]},
+        "size": {"type": "string"},
+        "confidence": {"type": "string", "enum": ["low", "medium", "high"]},
+        "reasoning": {"type": "string"},
+    },
+    "required": ["symbol", "action", "size", "confidence", "reasoning"],
+    "additionalProperties": False,
+}
+OUTPUT_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "narrative": {"type": "string"},
+        "trades": {"type": "array", "items": _TRADE_SCHEMA},
+    },
+    "required": ["narrative", "trades"],
+    "additionalProperties": False,
+}
+
 SYSTEM_PROMPT = """You are a careful investment research assistant helping a retail investor \
 think through rebalancing their own portfolio. You are given their current Robinhood \
 holdings, recent buy/sell/trim calls from a private Discord/newsletter group they \
@@ -33,21 +55,10 @@ valid recommendation when nothing warrants a change.
 This is a suggestion for the user to review, never an instruction that gets executed \
 automatically. You are not placing any trades.
 
-Respond with ONLY a JSON object (no markdown fences, no prose outside the JSON) matching \
-this shape:
-{
-  "narrative": "2-4 paragraph plain-English overview of your overall reasoning and the \
-state of the portfolio",
-  "trades": [
-    {
-      "symbol": "TICKER",
-      "action": "buy" | "add" | "trim" | "sell" | "hold",
-      "size": "rough guidance, e.g. 'trim ~25%' or 'small starter position' or 'n/a for hold'",
-      "confidence": "low" | "medium" | "high",
-      "reasoning": "1-3 sentences specific to this symbol"
-    }
-  ]
-}
+In the JSON you return, "narrative" is a 2-4 paragraph plain-English overview of your \
+reasoning and the state of the portfolio. Each trade's "size" is rough guidance such as \
+"trim ~25%", "small starter position" or "n/a" for a hold, and its "reasoning" is 1-3 \
+sentences specific to that symbol.
 """
 
 
@@ -129,29 +140,28 @@ def generate_recommendation() -> dict:
 
     context = gather_context()
     client = anthropic.Anthropic(api_key=config.ANTHROPIC_API_KEY)
-    response = client.messages.create(
+    # Streamed so a long answer can't hit the SDK's non-streaming timeout.
+    # "fallbacks" re-runs a safety-classifier refusal on another model.
+    with client.beta.messages.stream(
         model=config.ADVISOR_MODEL,
-        max_tokens=4096,
+        max_tokens=32000,
         system=SYSTEM_PROMPT,
         messages=[{"role": "user", "content": build_user_message(context)}],
-    )
-    raw = response.content[0].text.strip()
-    # Models sometimes wrap JSON in a fence despite instructions -- strip it.
-    if raw.startswith("```"):
-        raw = raw.split("```")[1]
-        if raw.startswith("json"):
-            raw = raw[4:]
-        raw = raw.strip()
+        output_config={"effort": "medium", "format": {"type": "json_schema", "schema": OUTPUT_SCHEMA}},
+        betas=["server-side-fallback-2026-07-01"],
+        fallbacks="default",
+    ) as stream:
+        response = stream.get_final_message()
 
-    try:
-        parsed = json.loads(raw)
-    except json.JSONDecodeError as e:
-        raise RuntimeError(f"Advisor returned non-JSON output: {e}\n\nRaw response:\n{raw[:2000]}")
+    if response.stop_reason != "end_turn":
+        raise RuntimeError(f"Advisor did not finish (stop_reason={response.stop_reason}).")
+    # Thinking blocks come before the text, so pick by type, not position.
+    parsed = json.loads("".join(b.text for b in response.content if b.type == "text"))
 
     db.insert_recommendation(
         narrative=parsed.get("narrative", ""),
         trades_json=json.dumps(parsed.get("trades", [])),
-        model=config.ADVISOR_MODEL,
+        model=response.model,
     )
     return parsed
 

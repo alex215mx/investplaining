@@ -24,10 +24,15 @@ def fetch_company_news(symbol: str, days: int = 7, limit: int = 5) -> list[dict]
         "symbol": symbol,
         "from": (today - timedelta(days=days)).isoformat(),
         "to": today.isoformat(),
-        "token": config.FINNHUB_API_KEY,
     }
     try:
-        resp = httpx.get(f"{BASE_URL}/company-news", params=params, timeout=15)
+        resp = httpx.get(
+            f"{BASE_URL}/company-news",
+            params=params,
+            # Header, not query string: httpx error messages include the URL.
+            headers={"X-Finnhub-Token": config.FINNHUB_API_KEY},
+            timeout=15,
+        )
         resp.raise_for_status()
         articles = resp.json() or []
     except Exception as e:
