@@ -95,12 +95,28 @@ def fetch_positions() -> list[dict]:
     return rows
 
 
+def fetch_cash() -> float | None:
+    """Uninvested cash, or None if Robinhood didn't give it. build_holdings()
+    only covers stock positions."""
+    sources = {
+        "unified account": lambda: (rh.account.load_phoenix_account() or {})["uninvested_cash"]["amount"],
+        "account profile": lambda: rh.profiles.load_account_profile()["portfolio_cash"],
+    }
+    for name, read in sources.items():
+        try:
+            return float(read())
+        except Exception as e:
+            print(f"[robinhood cash] {name} gave no cash figure ({type(e).__name__})", flush=True)
+    return None
+
+
 def sync_positions():
     login()
     try:
         rows = fetch_positions()
         if rows:
             db.insert_positions(rows)
+        db.insert_cash(fetch_cash())
         return rows
     finally:
         logout()

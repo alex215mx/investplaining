@@ -68,6 +68,14 @@
     {% else %}
     <tr><td colspan="6" class="empty">No holdings yet. Run "Sync Robinhood now" on the Overview page.</td></tr>
     {% endfor %}
+    {% if portfolio.uninvested_cash is not none %}
+    <tr>
+      <td>Cash</td><td class="num"></td><td class="num"></td>
+      <td class="num">${{ "{:,.2f}".format(portfolio.uninvested_cash) }}</td>
+      <td class="num"></td>
+      <td class="num">{{ portfolio.cash_weight_pct }}%</td>
+    </tr>
+    {% endif %}
   </tbody>
 </table>
 

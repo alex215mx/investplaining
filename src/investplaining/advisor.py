@@ -61,6 +61,9 @@ break-even. Purchase dates are not provided, so do not assume short- or long-ter
 treatment; flag where it, or the wash-sale rule, would change the answer. New ideas come \
 after the holdings.
 
+Portfolio weights are shares of the whole account, cash included. Say how much of the \
+uninvested cash to put to work, if any; if it is unknown, do not assume there is none.
+
 This is a suggestion for the user to review, never an instruction that gets executed \
 automatically. You are not placing any trades.
 
@@ -120,6 +123,8 @@ def portfolio_snapshot() -> dict:
     """Current holdings with cost basis, unrealized gain/loss and weight."""
     rows = [dict(r) for r in db.latest_positions()]
     total_value = sum(r["market_value"] or 0 for r in rows)
+    cash = db.latest_cash()
+    account_value = total_value + (cash or 0)
     for r in rows:
         r.pop("id", None)
         # avg_cost can be 0 (e.g. transferred shares): basis is then unknown.
@@ -128,11 +133,14 @@ def portfolio_snapshot() -> dict:
         r["cost_basis"] = round(basis, 2) if basis else None
         r["unrealized_gain"] = round(gain, 2) if basis else None
         r["unrealized_gain_pct"] = round(gain / basis * 100, 1) if basis else None
-        r["portfolio_weight_pct"] = round(r["market_value"] / total_value * 100, 1) if total_value else None
+        r["portfolio_weight_pct"] = round(r["market_value"] / account_value * 100, 1) if account_value else None
     known = [r for r in rows if r["cost_basis"]]
     return {
         "holdings": rows,
         "total_market_value": round(total_value, 2),
+        "uninvested_cash": None if cash is None else round(cash, 2),  # None = unknown
+        "cash_weight_pct": round(cash / account_value * 100, 1) if cash is not None and account_value else None,
+        "total_account_value": round(account_value, 2),
         "total_cost_basis": round(sum(r["cost_basis"] for r in known), 2),
         "total_unrealized_gain": round(sum(r["unrealized_gain"] for r in known), 2),
     }

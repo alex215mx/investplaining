@@ -63,11 +63,13 @@ def _run_robinhood_sync():
                 rows = robinhood.fetch_positions()
                 if rows:
                     db.insert_positions(rows)
+                cash = robinhood.fetch_cash()
+                db.insert_cash(cash)
                 price_counts = prices.sync_all_pick_symbols(manage_session=False)
             finally:
                 robinhood.logout()
             synced = sum(1 for n in price_counts.values() if n > 0)
-            _last_sync_status["robinhood"] = f"OK: {len(rows)} positions, prices for {synced}/{len(price_counts)} symbols"
+            _last_sync_status["robinhood"] = f"OK: {len(rows)} positions, cash {'unavailable' if cash is None else 'read'}, prices for {synced}/{len(price_counts)} symbols"
         except Exception as e:
             _last_sync_status["robinhood"] = f"FAILED: {e}"
 
@@ -131,6 +133,7 @@ async def index(request: Request):
         "index.html",
         {
             "total_value": total_value,
+            "cash": db.latest_cash(),
             "num_positions": len(positions),
             "num_picks": len(picks),
             "sync_status": _last_sync_status,

@@ -50,6 +50,12 @@ CREATE TABLE IF NOT EXISTS recommendations (
     model TEXT NOT NULL                 -- which model produced this, for the record
 );
 
+CREATE TABLE IF NOT EXISTS cash (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    amount REAL,                        -- NULL if that sync couldn't read it
+    pulled_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS memory (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     created_at TEXT NOT NULL,
@@ -98,6 +104,17 @@ def insert_positions(rows: list[dict]):
                VALUES (:symbol, :quantity, :avg_cost, :current_price, :market_value, :pulled_at)""",
             rows,
         )
+
+
+def insert_cash(amount: float | None):
+    with connect() as conn:
+        conn.execute("INSERT INTO cash (amount, pulled_at) VALUES (?, ?)", (amount, now_iso()))
+
+
+def latest_cash() -> float | None:
+    with connect() as conn:
+        row = conn.execute("SELECT amount FROM cash ORDER BY id DESC LIMIT 1").fetchone()
+    return row["amount"] if row else None
 
 
 def insert_picks(rows: list[dict]):

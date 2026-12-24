@@ -6,7 +6,15 @@
 <div class="stat-row">
   <div class="stat-tile">
     <div class="value">${{ "{:,.0f}".format(total_value) }}</div>
-    <div class="label">Portfolio value ({{ num_positions }} positions)</div>
+    <div class="label">Stocks ({{ num_positions }} positions)</div>
+  </div>
+  <div class="stat-tile">
+    <div class="value">{{ "unknown" if cash is none else "${:,.0f}".format(cash) }}</div>
+    <div class="label">Cash</div>
+  </div>
+  <div class="stat-tile">
+    <div class="value">${{ "{:,.0f}".format(total_value + (cash or 0)) }}</div>
+    <div class="label">{{ "Account total" if cash is not none else "Total without cash" }}</div>
   </div>
   <div class="stat-tile">
     <div class="value">{{ num_picks }}</div>
