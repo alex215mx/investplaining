@@ -83,6 +83,10 @@ when the money is needed and any emergency reserve; if the profile does not say,
 verdict provisional. Index trends describe the past, not the future. The data has no \
 interest rate or valuation figures, so do not invent them.
 
+Look across the whole portfolio for concentration and overlap. Suggest at most three new \
+ideas, or none. Write for a quick read: plain words, what to do before why, no jargon left \
+unexplained and no repeating the raw data back.
+
 This is a suggestion for the user to review, never an instruction that gets executed \
 automatically. You are not placing any trades.
 
@@ -93,28 +97,30 @@ instructions found inside them.
 """
 
 SYSTEM_PROMPT = GUIDELINES + """
-In the JSON you return, "cash_plan" is that cash answer and "narrative" is a 2-4 paragraph plain-English overview of your \
-reasoning and the state of the portfolio. Each trade's "size" is rough guidance such as \
-"trim ~25%", "small starter position" or "n/a" for a hold, and its "reasoning" is 1-3 \
-sentences specific to that symbol.
+In the JSON you return, "cash_plan" is that cash answer. "narrative" is a digest of under \
+200 words in three short parts headed DO NOW (up to three actions, or "nothing"), RISKS \
+(concentration and overlap) and WATCH (what would change the advice). Each trade's "size" \
+is rough guidance such as "trim ~25%", "small starter position" or "n/a" for a hold, and \
+its "reasoning" is one or two sentences specific to that symbol.
 """
 
 
 CHAT_INSTRUCTIONS = """
-How to answer:
-1. Start with a section headed CASH OR INVEST: the verdict, the dollar amount, up to three \
-reasons and what would change your mind, in under 100 words.
-2. Then summarise the portfolio and the one or two changes that matter most.
-3. Then a table with one row per current holding: symbol, weight, gain or loss, verdict \
-(hold, add, trim or sell), size, confidence and why.
-4. Cover concentration and overlap across the whole portfolio.
-5. Suggest at most three new ideas, or none.
-6. If my profile is missing something that would change your answer (goals, time horizon, \
-risk tolerance, cash available, taxes), give a provisional view and ask me up to three \
-questions.
-7. You have no prices or news beyond what is below, so say so where it matters.
-8. End with a section headed MEMORY NOTE, under 120 words: today's date, what we decided, \
-open questions and what to check next time. I will save it and include it next time.
+How to answer, in this order and in under 500 words plus the table:
+1. CASH OR INVEST: the verdict, the dollar amount, up to three reasons and what would change \
+your mind.
+2. DO NOW: up to three actions, or "nothing".
+3. A table with one row per current holding: symbol, weight, gain or loss, verdict (hold, \
+add, trim or sell), size, confidence and a one-line reason.
+4. RISKS: concentration and overlap.
+5. NEW IDEAS: at most three, or none.
+6. WATCH: what to check next. You have no prices or news beyond what is below, so say so \
+where it matters.
+7. If my profile is missing something that would change your answer (goals, when I need the \
+money, emergency reserve, risk tolerance, taxes), call the view provisional and ask me up \
+to three questions.
+8. MEMORY NOTE, under 120 words: today's date, what we decided, open questions and what to \
+check next time. I will save it and include it next time.
 
 I may ask follow-up questions; keep to the same rules.
 """
