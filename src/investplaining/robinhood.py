@@ -44,7 +44,7 @@ def _watch_challenge(original_request_get):
                 f"challenge type={challenge.get('type')} status={challenge.get('status')}"
                 if challenge else f"no challenge; reply fields={sorted(data or {})} context fields={sorted(context)}"
             )
-            if seen != last[-1:]:
+            if [seen] != last:
                 last[:] = [seen]
                 print(f"[robinhood login diagnostic] {seen}", flush=True)
         return data
