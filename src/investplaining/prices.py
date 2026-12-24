@@ -13,6 +13,36 @@ from . import db
 from .robinhood import login, logout
 
 
+# Broad-market ETFs, synced alongside picks to judge market conditions.
+MARKET_SYMBOLS = {"SPY": "S&P 500", "QQQ": "Nasdaq 100"}
+
+
+def market_trend() -> list[dict]:
+    """Where each broad index ETF stands against its own past year."""
+    out = []
+    for symbol, name in MARKET_SYMBOLS.items():
+        history = db.price_history(symbol)
+        if len(history) < 200:
+            continue
+        closes = [row["close"] for row in history][-252:]
+        last = closes[-1]
+
+        def versus(reference: float) -> float:
+            return round((last / reference - 1) * 100, 1)
+
+        out.append({
+            "symbol": symbol,
+            "name": name,
+            "as_of": history[-1]["date"],
+            "close": round(last, 2),
+            "change_1m_pct": versus(closes[-22]),
+            "vs_50d_avg_pct": versus(sum(closes[-50:]) / 50),
+            "vs_200d_avg_pct": versus(sum(closes[-200:]) / 200),
+            "below_1y_high_pct": versus(max(closes)),
+        })
+    return out
+
+
 def fetch_and_cache(
     symbols: list[str],
     span: str = "year",
@@ -90,7 +120,7 @@ def sync_all_pick_symbols(span: str = "year", manage_session: bool = True) -> di
     picks = db.all_picks()
     stock_symbols = {p["symbol"] for p in picks if p["asset_type"] not in ("option", "crypto") and not (p["call_type"] or "").startswith("options")}
     crypto_symbols = {p["symbol"] for p in picks if p["asset_type"] == "crypto"}
-    return fetch_and_cache(stock_symbols | crypto_symbols, span=span, crypto_symbols=crypto_symbols, manage_session=manage_session)
+    return fetch_and_cache(stock_symbols | crypto_symbols | set(MARKET_SYMBOLS), span=span, crypto_symbols=crypto_symbols, manage_session=manage_session)
 
 
 if __name__ == "__main__":

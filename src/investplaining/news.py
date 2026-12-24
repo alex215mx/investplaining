@@ -50,6 +50,25 @@ def fetch_company_news(symbol: str, days: int = 7, limit: int = 5) -> list[dict]
     ]
 
 
+def fetch_market_news(limit: int = 10) -> list[dict]:
+    """General market headlines, not tied to one company."""
+    if not config.FINNHUB_API_KEY:
+        return []
+    try:
+        resp = httpx.get(
+            f"{BASE_URL}/news",
+            params={"category": "general"},
+            headers={"X-Finnhub-Token": config.FINNHUB_API_KEY},
+            timeout=15,
+        )
+        resp.raise_for_status()
+        articles = resp.json() or []
+    except Exception as e:
+        print(f"  market news fetch failed ({e})")
+        return []
+    return [{"headline": a.get("headline"), "summary": a.get("summary"), "source": a.get("source")} for a in articles[:limit]]
+
+
 if __name__ == "__main__":
     import sys
 

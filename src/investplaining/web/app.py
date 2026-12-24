@@ -280,6 +280,7 @@ async def advisor_page(request: Request):
         {
             "recommendation": recommendation,
             "portfolio": advisor.portfolio_snapshot(),
+            "market": prices.market_trend(),
             "profile": db.investor_profile(),
             "notes": db.memory_notes(),
             "has_anthropic_creds": bool(config.ANTHROPIC_API_KEY),

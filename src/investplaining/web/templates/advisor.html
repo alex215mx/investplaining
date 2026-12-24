@@ -48,6 +48,25 @@
   {% endfor %}
 </div>
 
+<h2>Market</h2>
+{% if market %}
+<table>
+  <thead><tr><th>Index</th><th class="num">1 month</th><th class="num">vs 50-day avg</th><th class="num">vs 200-day avg</th><th class="num">From 1-year high</th></tr></thead>
+  <tbody>
+    {% for m in market %}
+    <tr>
+      <td>{{ m.name }} ({{ m.symbol }}) <span class="empty">to {{ m.as_of }}</span></td>
+      {% for v in [m.change_1m_pct, m.vs_50d_avg_pct, m.vs_200d_avg_pct, m.below_1y_high_pct] %}
+      <td class="num {{ 'pnl-pos' if v >= 0 else 'pnl-neg' }}">{{ "{:+.1f}".format(v) }}%</td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="empty">No market data yet. Run "Sync Robinhood now" on the Overview page.</p>
+{% endif %}
+
 <h2>Your holdings</h2>
 <table>
   <thead><tr><th>Symbol</th><th class="num">Shares</th><th class="num">Cost basis</th><th class="num">Value</th><th class="num">Gain/loss</th><th class="num">Weight</th></tr></thead>
