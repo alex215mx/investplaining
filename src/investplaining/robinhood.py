@@ -29,6 +29,29 @@ def _diagnostic_request_post(url, payload=None, *args, **kwargs):
     return data
 
 
+def _watch_challenge(original_request_get):
+    """Wrap request_get to log which kind of approval Robinhood asks for.
+    robin_stocks only handles 'prompt', 'sms' and 'email', and says nothing
+    when it gets anything else. Logs types and field names only."""
+    last = []
+
+    def watched(url, *args, **kwargs):
+        data = original_request_get(url, *args, **kwargs)
+        if "/pathfinder/inquiries/" in url:
+            context = (data or {}).get("context") or {}
+            challenge = context.get("sheriff_challenge") or {}
+            seen = (
+                f"challenge type={challenge.get('type')} status={challenge.get('status')}"
+                if challenge else f"no challenge; reply fields={sorted(data or {})} context fields={sorted(context)}"
+            )
+            if seen != last[-1:]:
+                last[:] = [seen]
+                print(f"[robinhood login diagnostic] {seen}", flush=True)
+        return data
+
+    return watched
+
+
 def login():
     mfa_code = None
     if config.ROBINHOOD_TOTP_SECRET:
@@ -39,13 +62,20 @@ def login():
     session_dir = config.DB_PATH.parent
     session_dir.mkdir(parents=True, exist_ok=True)
     device_file = session_dir / "robinhood_device_token"
+    # "no" right after a redeploy means this folder isn't on a persistent volume.
+    print(
+        f"[robinhood session] folder={session_dir} saved device ID: {'yes' if device_file.exists() else 'no'},"
+        f" saved session: {'yes' if (session_dir / 'robinhood.pickle').exists() else 'no'}",
+        flush=True,
+    )
     if not device_file.exists():
         device_file.touch(mode=0o600)
         device_file.write_text(rh_auth.generate_device_token())
     device_token = device_file.read_text().strip()
 
-    originals = rh_auth.request_post, rh_auth.generate_device_token
+    originals = rh_auth.request_post, rh_auth.generate_device_token, rh_auth.request_get
     rh_auth.request_post = _diagnostic_request_post
+    rh_auth.request_get = _watch_challenge(originals[2])
     rh_auth.generate_device_token = lambda: device_token
     rh_helper.set_login_state(False)
     try:
@@ -58,7 +88,7 @@ def login():
             pickle_path=str(session_dir),
         )
     finally:
-        rh_auth.request_post, rh_auth.generate_device_token = originals
+        rh_auth.request_post, rh_auth.generate_device_token, rh_auth.request_get = originals
 
     session_file = session_dir / "robinhood.pickle"
     if session_file.exists():
