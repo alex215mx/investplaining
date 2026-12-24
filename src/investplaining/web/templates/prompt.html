@@ -6,7 +6,7 @@
 <p class="pnl-neg">{{ error }}</p>
 {% else %}
 <div class="card">
-  <p>Copy this, then paste it into a new chat at <a href="https://claude.ai/new" target="_blank" rel="noopener">claude.ai</a>. It contains your holdings, so paste it only where you want them.</p>
+  <p>Copy this, then paste it into a new chat at <a href="https://claude.ai/new" target="_blank" rel="noopener">claude.ai</a>. Turn on the Robinhood connector in that chat so it reads your current holdings. The prompt includes your profile, notes and any saved holdings, so paste it only where you want them.</p>
   <button type="button" id="copy">Copy to clipboard</button>
   <span class="empty" id="status">{{ "{:,}".format(prompt|length) }} characters</span>
   <textarea id="prompt" rows="24" readonly>{{ prompt }}</textarea>

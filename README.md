@@ -127,6 +127,14 @@ an API call. **Memory** is an investor profile plus notes (paste back the
 MEMORY NOTE a chat ends with). It is stored in the database and included in
 both the chat prompt and API recommendations.
 
+### Live holdings in chat
+
+Instead of syncing, add Robinhood's connector in Claude
+(`https://agent.robinhood.com/mcp/trading`) and paste the prompt into a chat
+with it turned on. The prompt tells Claude to read only. The connector can
+also trade in a separate Agentic account: leave that unfunded and turn trade
+approvals on in the Robinhood app.
+
 ## Credential handling
 
 The Robinhood session token and device ID are saved beside the database

@@ -14,7 +14,7 @@
   <form method="get" action="/advisor/prompt">
     <button type="submit">Copy for chat</button>
   </form>
-  <p class="empty">Builds one prompt from your holdings, memory, picks and news to paste into claude.ai. No API charge. Takes up to a minute.</p>
+  <p class="empty">Builds one prompt from your holdings, memory, picks and news to paste into claude.ai. No API charge. Takes up to a minute. With the Robinhood connector turned on in that chat, it reads your holdings live, so no sync is needed.</p>
   {% if has_anthropic_creds %}
   <form method="post" action="/advisor/generate">
     <button type="submit">Generate with the API</button>
